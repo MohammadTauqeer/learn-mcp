@@ -1,0 +1,8 @@
+# Copy this file to .dev.vars for local development.
+# Never commit .dev.vars, real secrets, or Neon connection strings.
+# For production, run:
+#   npx cf workers secrets update BETTER_AUTH_SECRET --worker learn-mcp-step-05
+#   npx cf workers secrets update DATABASE_URL --worker learn-mcp-step-05
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret-at-least-32-characters
+BETTER_AUTH_URL=http://localhost:8787
+DATABASE_URL=replace-with-your-neon-step-05-dev-branch-connection-string

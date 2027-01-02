@@ -1,0 +1,132 @@
+-- 001_staging_flat_sales.sql
+-- Unnormalized spreadsheet landing table (deliberately messy to demonstrate anomalies).
+-- Loaded with one full year (2026) of realistic Stockroom B2B wholesale sales:
+--   - 36 orders across 8 customers, 5 categories, and 12 products
+--   - 83 flat rows (86 atomic order lines after 002_1nf.sql splits 3 multi-product cells)
+--   - Total revenue: 19639.50
+-- Intentional anomalies baked into the raw data:
+--   1. Multi-product cells (1NF violation): ORD-2026-004, ORD-2026-016, and ORD-2026-029
+--      pack two products, categories, quantities, and prices into comma-separated cells.
+--   2. City update anomaly (3NF violation): CUST-001 (Karachi Foods) appears with city
+--      'Karachi' in Jan-Jun 2026 and 'Lahore' in Jul-Dec 2026 after moving mid-year.
+--   3. Price change over time (copy-on-purpose showcase): SKU-104 (Heavy-Duty Packing Tape)
+--      sold at 12.00 in Jan-Jun 2026 and 14.50 in Jul-Dec 2026.
+
+CREATE SCHEMA IF NOT EXISTS staging;
+
+CREATE TABLE staging.flat_sales (
+	row_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	order_number TEXT NOT NULL,
+	order_date DATE NOT NULL,
+	order_status TEXT NOT NULL,
+	customer_code TEXT NOT NULL,
+	customer_name TEXT NOT NULL,
+	customer_email TEXT NOT NULL,
+	customer_city TEXT NOT NULL,
+	-- TEXT columns mimic a messy CSV/spreadsheet import where multi-value cells exist.
+	product_code TEXT NOT NULL,
+	product_name TEXT NOT NULL,
+	category_name TEXT NOT NULL,
+	quantity TEXT NOT NULL,
+	unit_price TEXT NOT NULL,
+	line_total NUMERIC(12, 2) NOT NULL
+);
+
+INSERT INTO staging.flat_sales (
+	order_number,
+	order_date,
+	order_status,
+	customer_code,
+	customer_name,
+	customer_email,
+	customer_city,
+	product_code,
+	product_name,
+	category_name,
+	quantity,
+	unit_price,
+	line_total
+) VALUES
+('ORD-2026-001', '2026-01-09', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '6', '28.00', 168.00),
+('ORD-2026-001', '2026-01-09', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '10', '12.00', 120.00),
+('ORD-2026-001', '2026-01-09', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '8', '16.00', 128.00),
+('ORD-2026-002', '2026-01-19', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '12', '42.00', 504.00),
+('ORD-2026-002', '2026-01-19', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '5', '55.00', 275.00),
+('ORD-2026-003', '2026-01-27', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-106', 'Stackable Storage Bins (6ct)', 'Storage', '4', '64.00', 256.00),
+('ORD-2026-003', '2026-01-27', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '3', '35.00', 105.00),
+('ORD-2026-004', '2026-02-06', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-101, SKU-102', 'Thermal Receipt Rolls (Box 50), Barcode Label Pack (1000ct)', 'POS Supplies, POS Supplies', '3, 2', '28.00, 19.50', 123.00),
+('ORD-2026-004', '2026-02-06', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '5', '42.00', 210.00),
+('ORD-2026-005', '2026-02-14', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '12', '16.00', 192.00),
+('ORD-2026-005', '2026-02-14', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '4', '28.00', 112.00),
+('ORD-2026-006', '2026-02-23', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-107', 'Boltless Steel Shelving Unit', 'Storage', '2', '185.00', 370.00),
+('ORD-2026-006', '2026-02-23', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-106', 'Stackable Storage Bins (6ct)', 'Storage', '3', '64.00', 192.00),
+('ORD-2026-007', '2026-03-04', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '6', '35.00', 210.00),
+('ORD-2026-007', '2026-03-04', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-110', 'Handheld Barcode Scanner', 'Equipment', '2', '120.00', 240.00),
+('ORD-2026-008', '2026-03-16', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '8', '42.00', 336.00),
+('ORD-2026-008', '2026-03-16', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '12', '12.00', 144.00),
+('ORD-2026-008', '2026-03-16', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '4', '55.00', 220.00),
+('ORD-2026-009', '2026-03-26', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '5', '28.00', 140.00),
+('ORD-2026-009', '2026-03-26', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-102', 'Barcode Label Pack (1000ct)', 'POS Supplies', '4', '19.50', 78.00),
+('ORD-2026-010', '2026-04-08', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '10', '42.00', 420.00),
+('ORD-2026-010', '2026-04-08', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '6', '55.00', 330.00),
+('ORD-2026-010', '2026-04-08', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-111', 'Bluetooth Label Printer', 'Equipment', '1', '210.00', 210.00),
+('ORD-2026-011', '2026-04-18', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '10', '16.00', 160.00),
+('ORD-2026-011', '2026-04-18', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '8', '12.00', 96.00),
+('ORD-2026-012', '2026-04-28', 'fulfilled', 'CUST-008', 'Multan Packaging Co', 'farhan@multanpack.pk', 'Multan', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '6', '42.00', 252.00),
+('ORD-2026-012', '2026-04-28', 'fulfilled', 'CUST-008', 'Multan Packaging Co', 'farhan@multanpack.pk', 'Multan', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '10', '12.00', 120.00),
+('ORD-2026-013', '2026-05-07', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '10', '28.00', 280.00),
+('ORD-2026-013', '2026-05-07', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-102', 'Barcode Label Pack (1000ct)', 'POS Supplies', '8', '19.50', 156.00),
+('ORD-2026-013', '2026-05-07', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-110', 'Handheld Barcode Scanner', 'Equipment', '2', '120.00', 240.00),
+('ORD-2026-014', '2026-05-19', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '15', '16.00', 240.00),
+('ORD-2026-014', '2026-05-19', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '4', '35.00', 140.00),
+('ORD-2026-015', '2026-05-29', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-106', 'Stackable Storage Bins (6ct)', 'Storage', '3', '64.00', 192.00),
+('ORD-2026-015', '2026-05-29', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '6', '12.00', 72.00),
+('ORD-2026-016', '2026-06-05', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-103, SKU-104', 'Corrugated Shipping Boxes (25ct), Heavy-Duty Packing Tape (12ct)', 'Packaging, Packaging', '4, 5', '42.00, 12.00', 228.00),
+('ORD-2026-016', '2026-06-05', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Karachi', 'SKU-111', 'Bluetooth Label Printer', 'Equipment', '1', '210.00', 210.00),
+('ORD-2026-017', '2026-06-17', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-107', 'Boltless Steel Shelving Unit', 'Storage', '3', '185.00', 555.00),
+('ORD-2026-017', '2026-06-17', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '4', '35.00', 140.00),
+('ORD-2026-018', '2026-06-25', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '7', '28.00', 196.00),
+('ORD-2026-018', '2026-06-25', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '4', '55.00', 220.00),
+('ORD-2026-019', '2026-07-06', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '10', '42.00', 420.00),
+('ORD-2026-019', '2026-07-06', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '12', '14.50', 174.00),
+('ORD-2026-020', '2026-07-16', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '8', '55.00', 440.00),
+('ORD-2026-020', '2026-07-16', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-106', 'Stackable Storage Bins (6ct)', 'Storage', '6', '64.00', 384.00),
+('ORD-2026-020', '2026-07-16', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-107', 'Boltless Steel Shelving Unit', 'Storage', '2', '185.00', 370.00),
+('ORD-2026-021', '2026-07-28', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '6', '28.00', 168.00),
+('ORD-2026-021', '2026-07-28', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '9', '16.00', 144.00),
+('ORD-2026-022', '2026-08-05', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-102', 'Barcode Label Pack (1000ct)', 'POS Supplies', '6', '19.50', 117.00),
+('ORD-2026-022', '2026-08-05', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '14', '16.00', 224.00),
+('ORD-2026-022', '2026-08-05', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-110', 'Handheld Barcode Scanner', 'Equipment', '1', '120.00', 120.00),
+('ORD-2026-023', '2026-08-18', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '8', '28.00', 224.00),
+('ORD-2026-023', '2026-08-18', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '5', '42.00', 210.00),
+('ORD-2026-024', '2026-08-29', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '15', '14.50', 217.50),
+('ORD-2026-024', '2026-08-29', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '5', '35.00', 175.00),
+('ORD-2026-025', '2026-09-09', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '9', '28.00', 252.00),
+('ORD-2026-025', '2026-09-09', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-102', 'Barcode Label Pack (1000ct)', 'POS Supplies', '6', '19.50', 117.00),
+('ORD-2026-025', '2026-09-09', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-110', 'Handheld Barcode Scanner', 'Equipment', '2', '120.00', 240.00),
+('ORD-2026-026', '2026-09-21', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-112', 'Industrial Floor Scale', 'Equipment', '1', '490.00', 490.00),
+('ORD-2026-026', '2026-09-21', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-107', 'Boltless Steel Shelving Unit', 'Storage', '2', '185.00', 370.00),
+('ORD-2026-027', '2026-09-28', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '7', '42.00', 294.00),
+('ORD-2026-027', '2026-09-28', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-106', 'Stackable Storage Bins (6ct)', 'Storage', '4', '64.00', 256.00),
+('ORD-2026-028', '2026-10-08', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '9', '42.00', 378.00),
+('ORD-2026-028', '2026-10-08', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '5', '55.00', 275.00),
+('ORD-2026-029', '2026-10-20', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-108, SKU-110', 'Nitrile Gloves (Box 100), Handheld Barcode Scanner', 'Safety, Equipment', '5, 1', '16.00, 120.00', 200.00),
+('ORD-2026-029', '2026-10-20', 'fulfilled', 'CUST-006', 'Margalla Hardware', 'tariq@margallahw.pk', 'Islamabad', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '8', '14.50', 116.00),
+('ORD-2026-030', '2026-10-29', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '7', '28.00', 196.00),
+('ORD-2026-030', '2026-10-29', 'fulfilled', 'CUST-005', 'Canal Pharmacy', 'hina@canalpharmacy.pk', 'Lahore', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '10', '16.00', 160.00),
+('ORD-2026-031', '2026-11-06', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '14', '42.00', 588.00),
+('ORD-2026-031', '2026-11-06', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '16', '14.50', 232.00),
+('ORD-2026-031', '2026-11-06', 'fulfilled', 'CUST-002', 'Indus Retail Group', 'bilal@indusretail.pk', 'Lahore', 'SKU-111', 'Bluetooth Label Printer', 'Equipment', '2', '210.00', 420.00),
+('ORD-2026-032', '2026-11-17', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '7', '55.00', 385.00),
+('ORD-2026-032', '2026-11-17', 'fulfilled', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-106', 'Stackable Storage Bins (6ct)', 'Storage', '5', '64.00', 320.00),
+('ORD-2026-033', '2026-11-26', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-102', 'Barcode Label Pack (1000ct)', 'POS Supplies', '5', '19.50', 97.50),
+('ORD-2026-033', '2026-11-26', 'fulfilled', 'CUST-007', 'Ravi Cafe Supply', 'zara@ravicafe.pk', 'Faisalabad', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '4', '35.00', 140.00),
+('ORD-2026-034', '2026-12-04', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-103', 'Corrugated Shipping Boxes (25ct)', 'Packaging', '12', '42.00', 504.00),
+('ORD-2026-034', '2026-12-04', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-107', 'Boltless Steel Shelving Unit', 'Storage', '2', '185.00', 370.00),
+('ORD-2026-034', '2026-12-04', 'fulfilled', 'CUST-003', 'Capital Grocers', 'sana@capitalgrocers.pk', 'Islamabad', 'SKU-104', 'Heavy-Duty Packing Tape (12ct)', 'Packaging', '10', '14.50', 145.00),
+('ORD-2026-035', '2026-12-14', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-101', 'Thermal Receipt Rolls (Box 50)', 'POS Supplies', '8', '28.00', 224.00),
+('ORD-2026-035', '2026-12-14', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-102', 'Barcode Label Pack (1000ct)', 'POS Supplies', '5', '19.50', 97.50),
+('ORD-2026-035', '2026-12-14', 'fulfilled', 'CUST-004', 'Clifton Mart', 'omar@cliftonmart.pk', 'Karachi', 'SKU-111', 'Bluetooth Label Printer', 'Equipment', '1', '210.00', 210.00),
+('ORD-2026-036', '2026-12-22', 'confirmed', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-105', 'Stretch Wrap Film (4 Rolls)', 'Packaging', '6', '55.00', 330.00),
+('ORD-2026-036', '2026-12-22', 'confirmed', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-108', 'Nitrile Gloves (Box 100)', 'Safety', '10', '16.00', 160.00),
+('ORD-2026-036', '2026-12-22', 'confirmed', 'CUST-001', 'Karachi Foods', 'ayesha@karachifoods.pk', 'Lahore', 'SKU-109', 'High-Vis Safety Vest (5ct)', 'Safety', '3', '35.00', 105.00);
