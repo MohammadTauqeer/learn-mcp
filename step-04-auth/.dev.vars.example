@@ -1,0 +1,5 @@
+# Copy this file to .dev.vars for local development.
+# Never commit .dev.vars or real secret values.
+# For production, run: npx cf workers secrets update BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret-at-least-32-characters
+BETTER_AUTH_URL=http://localhost:8787
